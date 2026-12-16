@@ -156,12 +156,26 @@ class Pos:
         methods = odoo.search_read("pos.payment.method", [("id", "in", session["payment_method_ids"])],
                                    ["is_cash_count"])
         self.cash = next(m["id"] for m in methods if m["is_cash_count"])
+        self.card = next((m["id"] for m in methods if not m["is_cash_count"]), None)
         self.pricelist = odoo.search_read("pos.config", [("id", "=", self.config)], ["pricelist_id"])[0]["pricelist_id"]
 
-    def sell(self, product: dict, qty: float, price_incl: float) -> int:
-        """A paid counter sale of ``qty`` at ``price_incl`` (VAT included), as one line."""
+    def sell(self, product: dict, qty: float, price_incl: float, method: int | None = None,
+             refund_of: int | None = None) -> int:
+        """A paid counter sale of ``qty`` at ``price_incl`` (VAT included), as one line.
+
+        A negative ``qty`` with ``refund_of`` (the original order line) is a refund, paid back with
+        ``method`` (default cash), the way the till sends it.
+        """
         total = round(qty * price_incl, 2)
         untaxed = round(total / 1.18, 2)
+        now = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%d %H:%M:%S")
+        line = {
+            "uuid": str(uuid.uuid4()), "product_id": product["id"], "qty": qty, "price_unit": price_incl,
+            "price_subtotal": untaxed, "price_subtotal_incl": total, "discount": 0,
+            "tax_ids": [(6, 0, [self.ctx.sale_tax])], "full_product_name": product["sku"],
+        }
+        if refund_of:
+            line["refunded_orderline_id"] = refund_of
         order = {
             "uuid": str(uuid.uuid4()),
             "session_id": self.session,
@@ -170,14 +184,9 @@ class Pos:
             "state": "paid",
             "amount_paid": total, "amount_total": total, "amount_tax": round(total - untaxed, 2),
             "amount_return": 0,
-            "date_order": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%d %H:%M:%S"),
-            "lines": [(0, 0, {
-                "uuid": str(uuid.uuid4()), "product_id": product["id"], "qty": qty, "price_unit": price_incl,
-                "price_subtotal": untaxed, "price_subtotal_incl": total, "discount": 0,
-                "tax_ids": [(6, 0, [self.ctx.sale_tax])], "full_product_name": product["sku"],
-            })],
-            "payment_ids": [(0, 0, {"payment_method_id": self.cash, "amount": total,
-                                    "payment_date": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%d %H:%M:%S")})],
+            "date_order": now,
+            "lines": [(0, 0, line)],
+            "payment_ids": [(0, 0, {"payment_method_id": method or self.cash, "amount": total, "payment_date": now})],
         }
         result = self.ctx.odoo.call("pos.order", "sync_from_ui", orders=[order])
         return result["pos.order"][0]["id"]
@@ -422,6 +431,54 @@ def check_customer_return(ctx, result):
            f"sold 1 of 3 and returned it: on hand {qty:g}, delivered quantity on the order {delivered:g}")
 
 
+@check("P2", "Refund a counter sale against the original order (cash and card)")
+def check_pos_refund(ctx, result):
+    odoo = ctx.odoo
+    product = ctx.product()
+    ctx.set_qty(product, 5)
+    pos = Pos(ctx)
+    details = []
+    for label, method in (("cash", pos.cash), ("card", pos.card)):
+        sale = pos.sell(product, 2, 1180.0, method=method)
+        line = odoo.search_read("pos.order.line", [("order_id", "=", sale)], ["id"])[0]["id"]
+        refund = pos.sell(product, -1, 1180.0, method=method, refund_of=line)
+        refund_row = odoo.search_read("pos.order", [("id", "=", refund)], ["amount_total", "state"])[0]
+        payment = odoo.search_read("pos.payment", [("pos_order_id", "=", refund)], ["payment_method_id", "amount"])[0]
+        refunded = odoo.search_read("pos.order.line", [("id", "=", line)], ["refunded_qty"])[0]["refunded_qty"]
+        details.append(f"{label}: refund {refund_row['amount_total']:g} paid back by "
+                       f"{payment['payment_method_id'][1]}, original line refunded {refunded:g}")
+    qty, _ = ctx.on_hand(product)
+    result("PASS" if qty == 3 else "FAIL", "; ".join(details) + f"; stock 5 - 4 sold + 2 back = {qty:g}")
+
+
+@check("P3", "Close with a cash count, difference recorded, daily sales report")
+def check_pos_closing(ctx, result):
+    odoo = ctx.odoo
+    product = ctx.product()
+    ctx.set_qty(product, 2)
+    open_sessions = odoo.search("pos.session", [("state", "!=", "closed")])
+    for session in open_sessions:  # start from a fresh session
+        odoo.call("pos.session", "action_pos_session_closing_control", ids=[session])
+    pos = Pos(ctx)
+    pos.sell(product, 1, 1180.0)
+    pos.sell(product, 1, 1180.0, method=pos.card)
+    expected = odoo.search_read("pos.session", [("id", "=", pos.session)], ["cash_register_balance_end"])[0]
+    counted = expected["cash_register_balance_end"] - 100  # the drawer is 100 short
+    odoo.call("pos.session", "post_closing_cash_details", ids=[pos.session], counted_cash=counted)
+    odoo.call("pos.session", "update_closing_control_state_session", ids=[pos.session], notes=f"{RUN} count")
+    closed = odoo.call("pos.session", "close_session_from_ui", ids=[pos.session])
+    session = odoo.search_read("pos.session", [("id", "=", pos.session)],
+                               ["state", "merx_cash_difference", "merx_cash_difference_over_limit"])[0]
+    report = odoo.call("report.point_of_sale.report_saledetails", "get_sale_details", session_ids=[pos.session])
+    payments = {p["name"]: p["total"] for p in report.get("payments", [])}
+    ok = (session["state"] == "closed" and session["merx_cash_difference"] == -100
+          and not session["merx_cash_difference_over_limit"] and abs(report["currency"]["total_paid"] - 2360) < 0.01)
+    result("PASS" if ok else "FAIL",
+           f"closing {closed.get('successful')}: counted {counted:g} for {expected['cash_register_balance_end']:g} expected, "
+           f"difference {session['merx_cash_difference']:g} recorded (within the allowed difference); "
+           f"daily report total {report['currency']['total_paid']:g}, payments {payments}")
+
+
 @check("P1", "POS counter sale, then session close")
 def check_pos_close(ctx, result):
     odoo = ctx.odoo
@@ -441,7 +498,7 @@ def check_pos_close(ctx, result):
 CHECKS = [check_json2, check_external_api, check_quant_write_date, check_client_order_ref,
           check_reservation_vs_pos, check_pos_negative, check_decimal_uom, check_tax_included,
           check_purchase_receipt, check_supplier_return, check_bins, check_count_and_scrap, check_reorder,
-          check_customer_return, check_pos_close]
+          check_customer_return, check_pos_refund, check_pos_close, check_pos_closing]
 
 
 def main() -> None:

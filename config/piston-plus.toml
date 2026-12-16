@@ -91,6 +91,9 @@ auto_print_receipt = false       # set to true once the receipt printer is insta
 # Epson receipt printer on the shop network (ePOS, no IoT box needed). The cash drawer plugs into
 # the printer and opens with each cash sale. Empty until the hardware is installed (S1903).
 epson_printer_ip = ""
+# Closing the session (S1907): the cashier counts the cash; a difference larger than this (LKR) can
+# only be accepted by a manager. TO CONFIRM with the client.
+max_cash_difference = 500
 
 [pos.rights]
 # Employees log in at the till with a PIN (S1902). Odoo's three roles:

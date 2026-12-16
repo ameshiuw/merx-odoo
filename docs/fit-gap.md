@@ -1,8 +1,8 @@
 # Odoo 19 Community fit-gap (story S1701)
 
 **Status:** first run 16 December 2026. Odoo `19.0-20261215` Community, Docker image `odoo:19.0`,
-configured with `config/piston-plus.toml`. Run `FG261216134554` of `tools/fitgap.py`: 15 checks,
-14 pass or are recorded as facts, 1 gap (D6).
+configured with `config/piston-plus.toml`. Latest run `FG261216151449` of `tools/fitgap.py`: 17 checks,
+16 pass or are recorded as facts, 1 gap (D6).
 
 This tests the ten behaviours decision D11 relies on (*Piston Plus – Stock ownership and website
 database design (D11)*, section "Checks for the Odoo 19 Community fit-gap"), then the inventory and
@@ -49,13 +49,12 @@ Each still has to pass before Release 1.
 | Requirement | Where it is tested | Note |
 | --- | --- | --- |
 | Barcode scanning, receipt printer and cash drawer with the shop's hardware | S1903 | Needs the hardware (readiness item due week 9); set-up in [till.md](till.md#s1903-scanners-receipt-printer-cash-drawer-labels) |
-| Refunds at the till | S1905 | |
-| Working offline | S1906 | |
-| POS reports and daily closing | S1907 | P1 covers the close itself |
 
 Tested since (see [till.md](till.md)): employee PIN logins and rights (S1902), receipts and taxes
-(S1901), and discounts above a limit with manager approval and a log (S1904, add-on
-`merx_pos_controls`: Community has no threshold approval).
+(S1901), discounts above a limit with manager approval and a log (S1904, add-on
+`merx_pos_controls`: Community has no threshold approval), refunds (S1905, check P2), selling
+while the server is unreachable (S1906), and closing with a cash count, recorded differences and
+the daily sales report (S1907, check P3).
 
 ## Gaps and decisions
 

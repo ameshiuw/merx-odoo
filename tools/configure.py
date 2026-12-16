@@ -201,6 +201,8 @@ def configure_pos(odoo: Odoo, company_id: int, pos: dict) -> None:
         "module_pos_hr": True,
         "restrict_price_control": rights.get("price_changes_by_managers_only", True),
         "merx_discount_limit": rights.get("discount_limit", 0),
+        "set_maximum_difference": "max_cash_difference" in pos,
+        "amount_authorized_diff": pos.get("max_cash_difference", 0),
     }
     current = odoo.search_read("pos.config", [("id", "=", config_id)], ["payment_method_ids", "current_session_id"])[0]
     if methods and sorted(current["payment_method_ids"]) != sorted(methods):
@@ -228,6 +230,8 @@ def configure_pos(odoo: Odoo, company_id: int, pos: dict) -> None:
     log(f"discounts above {values['merx_discount_limit']:g}% need a manager; "
         f"price changes by {'managers only' if values['restrict_price_control'] else 'anyone'}")
     log(f"receipt printer {values['epson_printer_ip'] or 'not set (browser printing)'}")
+    if values["set_maximum_difference"]:
+        log(f"cash differences above {values['amount_authorized_diff']:g} need a manager at closing")
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
