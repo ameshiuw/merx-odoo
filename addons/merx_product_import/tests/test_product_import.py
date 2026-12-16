@@ -59,7 +59,9 @@ class TestProductImport(TransactionCase):
         self.assertEqual(product.categ_id, self.brakes)
         self.assertEqual(product.standard_price, 6000)
         self.assertEqual(product.seller_ids.partner_id, self.supplier)
-        self.assertTrue(product.is_storable and product.available_in_pos)
+        self.assertTrue(product.is_storable)
+        if "available_in_pos" in product._fields:  # Point of Sale installed
+            self.assertTrue(product.available_in_pos)
         # The same number written twice is kept once.
         self.assertEqual(sorted(product.merx_part_number_ids.mapped("value")), ["04465-02220", "04465-0D030"])
 

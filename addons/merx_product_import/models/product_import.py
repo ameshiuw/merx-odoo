@@ -155,13 +155,14 @@ class ProductImport(models.AbstractModel):
         part_commands = self._part_number_commands(template, row.get("part_numbers") or {})
 
         if not product:
+            extra = {"available_in_pos": True} if "available_in_pos" in self.env["product.template"]._fields else {}
             template = self.env["product.template"].create({
+                **extra,
                 "default_code": sku,
                 "type": "consu",
                 "is_storable": True,
                 "sale_ok": True,
                 "purchase_ok": True,
-                "available_in_pos": True,
                 "taxes_id": [(6, 0, context.sale_tax.ids)],
                 **values,
                 "merx_part_number_ids": part_commands,

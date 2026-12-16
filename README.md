@@ -14,6 +14,9 @@ Odoo only through its external API; nothing here is used by merx-api at run time
 | `tools/product_sheet.py`, `templates/products-template.xlsx` | Checks the shared spreadsheet with the website's rules, loads it into Odoo, writes the template | S1705 |
 | `tools/compare.py`, `tools/export_website_products.sh` | Lists every SKU, price, VAT or archive status that differs between Odoo and the website | S1705 |
 | `docs/product-spreadsheet.md` | How to fill in and load the shared spreadsheet | S1705 |
+| `tools/stock_count.py` | Loads a stock count spreadsheet (the opening stocktake, later recounts) into Odoo, all rows or none; random spot checks | S1909 |
+| `tools/golive_check.py` | Is this Odoo ready to open the shop? PASS, WARN or FAIL per item | S1909 |
+| `docs/cutover.md` | Switching the shop to Odoo: timeline, training, test day, stock count, fallback | S1909 |
 | `config/piston-plus.toml` | Piston Plus: company, VAT, warehouse, bins, damaged-goods location, categories, purchasing and the till | S1702, S1703 |
 | `tools/configure.py` | Applies a configuration file through the JSON-2 API. Safe to run again | S1702, S1703 |
 | `tools/fitgap.py` | Checks the Odoo behaviours D11 and the scope rely on | S1701 |
