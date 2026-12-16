@@ -172,18 +172,62 @@ def configure_categories(odoo: Odoo, categories: list[dict], replenishment: dict
 
 
 def configure_pos(odoo: Odoo, company_id: int, pos: dict) -> None:
-    # Odoo's "retail" start creates the till with Cash and Card payment methods and their journals.
-    # Receipts, discount limits and cashier rights are story S1901-S1904.
+    # Odoo's "retail" start creates the till with Cash, Card and Customer Account payment methods.
     configs = odoo.search("pos.config", [("company_id", "=", company_id)], limit=1)
     if configs:
         config_id, created = configs[0], False
     else:
         config_id, created = odoo.call("pos.config", "load_onboarding_retail_scenario", with_demo_data=False)["config_id"], True
-    odoo.ensure("pos.config", [("id", "=", config_id)], {"name": pos["name"]})
-    methods = odoo.search_read("pos.config", [("id", "=", config_id)], ["payment_method_ids"])[0]["payment_method_ids"]
-    names = [m["name"] for m in odoo.search_read("pos.payment.method", [("id", "in", methods)], ["name"])]
-    log(f"{pos['name']}{' (new)' if created else ''}: {', '.join(names)}")
+    log(f"{pos['name']}{' (new)' if created else ''}")
 
+    methods = []
+    for name in pos.get("payment_methods", []):
+        found = odoo.search("pos.payment.method", [("name", "=", name), ("company_id", "=", company_id)], limit=1)
+        if not found:
+            raise SystemExit(f"Payment method {name} not found: create it in Point of Sale > Configuration first")
+        methods.append(found[0])
+
+    rights = pos.get("rights", {})
+    values = {
+        "name": pos["name"],
+        "receipt_header": pos.get("receipt_header") or False,
+        "receipt_footer": pos.get("receipt_footer") or False,
+        "is_header_or_footer": bool(pos.get("receipt_header") or pos.get("receipt_footer")),
+        "iface_tax_included": pos.get("tax_display", "total"),
+        "iface_print_auto": pos.get("auto_print_receipt", False),
+        "other_devices": bool(pos.get("epson_printer_ip")),
+        "epson_printer_ip": pos.get("epson_printer_ip") or False,
+        "manual_discount": True,
+        "module_pos_hr": True,
+        "restrict_price_control": rights.get("price_changes_by_managers_only", True),
+        "merx_discount_limit": rights.get("discount_limit", 0),
+    }
+    current = odoo.search_read("pos.config", [("id", "=", config_id)], ["payment_method_ids", "current_session_id"])[0]
+    if methods and sorted(current["payment_method_ids"]) != sorted(methods):
+        if current["current_session_id"]:
+            raise SystemExit("The till has an open session: close it, then run this again "
+                             "(Odoo does not change payment methods during a session).")
+        values["payment_method_ids"] = [(6, 0, methods)]
+    for key, role_field in (("managers", "advanced_employee_ids"), ("cashiers", "basic_employee_ids")):
+        names = rights.get(key) or []
+        if not names:
+            continue
+        employees = odoo.search_read("hr.employee", [("name", "in", names), ("company_id", "=", company_id)], ["name"])
+        missing = set(names) - {e["name"] for e in employees}
+        if missing:
+            raise SystemExit(f"Employees not found in Odoo: {', '.join(sorted(missing))}")
+        values[role_field] = [(6, 0, [e["id"] for e in employees])]
+    odoo.write("pos.config", [config_id], values)
+
+    config = odoo.search_read("pos.config", [("id", "=", config_id)],
+                              ["payment_method_ids", "advanced_employee_ids", "basic_employee_ids"])[0]
+    names = [m["name"] for m in odoo.search_read("pos.payment.method", [("id", "in", config["payment_method_ids"])], ["name"])]
+    log(f"payment methods: {', '.join(names)}")
+    log(f"employee login with PIN; managers {len(config['advanced_employee_ids'])}, "
+        f"cashiers {len(config['basic_employee_ids']) or 'all employees'}")
+    log(f"discounts above {values['merx_discount_limit']:g}% need a manager; "
+        f"price changes by {'managers only' if values['restrict_price_control'] else 'anyone'}")
+    log(f"receipt printer {values['epson_printer_ip'] or 'not set (browser printing)'}")
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:

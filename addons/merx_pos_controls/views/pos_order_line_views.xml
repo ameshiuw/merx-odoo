@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="pos_order_line_view_list_merx_discount" model="ir.ui.view">
+        <field name="name">pos.order.line.list.merx.discount</field>
+        <field name="model">pos.order.line</field>
+        <field name="arch" type="xml">
+            <list create="false" edit="false" decoration-danger="not merx_discount_approver_id">
+                <field name="create_date" string="Date"/>
+                <field name="order_id"/>
+                <field name="merx_discount_cashier_id"/>
+                <field name="product_id"/>
+                <field name="qty"/>
+                <field name="price_unit"/>
+                <field name="discount" string="Discount (%)"/>
+                <field name="price_subtotal_incl" string="Total"/>
+                <field name="merx_discount_approver_id"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="pos_order_line_view_search_merx_discount" model="ir.ui.view">
+        <field name="name">pos.order.line.search.merx.discount</field>
+        <field name="model">pos.order.line</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="order_id"/>
+                <field name="product_id"/>
+                <field name="merx_discount_approver_id"/>
+                <filter name="no_approval" string="Without approval" domain="[('merx_discount_approver_id', '=', False)]"/>
+                <separator/>
+                <filter name="date" string="Date" date="create_date"/>
+                <group>
+                    <filter name="by_approver" string="Approved by" context="{'group_by': 'merx_discount_approver_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="pos_order_line_action_merx_discount" model="ir.actions.act_window">
+        <field name="name">Discount Approvals</field>
+        <field name="res_model">pos.order.line</field>
+        <field name="view_mode">list</field>
+        <field name="domain">[('merx_discount_over_limit', '=', True)]</field>
+        <field name="view_ids" eval="[(5, 0, 0), (0, 0, {'view_mode': 'list', 'view_id': ref('pos_order_line_view_list_merx_discount')})]"/>
+        <field name="search_view_id" ref="pos_order_line_view_search_merx_discount"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No discounts above the till's limit yet</p>
+            <p>Lines whose discount was above the limit appear here with the manager who approved them.
+               Red lines reached Odoo without an approval.</p>
+        </field>
+    </record>
+
+    <menuitem
+        id="menu_merx_discount_approvals"
+        name="Discount Approvals"
+        parent="point_of_sale.menu_point_rep"
+        action="pos_order_line_action_merx_discount"
+        groups="point_of_sale.group_pos_manager"
+        sequence="40"/>
+</odoo>

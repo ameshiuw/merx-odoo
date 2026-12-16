@@ -21,7 +21,7 @@ assumed.
 | 6 | A confirmed online sale order reserves stock the POS then cannot sell | **Gap** | One unit, reserved by a confirmed sale order. The till sold it anyway: on hand 0, the online delivery went back to *Waiting* | See [gap 1](#gaps-and-decisions) |
 | 7 | POS sells below zero, or sales orders cover counter pre-orders | Fact | The till sold 2 units with no stock; on hand became −2 | Both options work; the client picks (see [gap 2](#gaps-and-decisions)) |
 | 8 | POS and stock handle litres, metres and kilograms with decimals | Pass | 4 L less a 0.5 L counter sale leaves 3.5 L; unit rounding 0.01 | No packs needed |
-| 9 | POS product search finds alternative part numbers | **Gap, closed** | Odoo source: the till searches name, internal reference and barcode only | Built `merx_pos_parts` (below). Checked in the till: `04465-02220`, `04465 02220`, `0446502220` and `pd 1234` all find the product |
+| 9 | POS product search finds alternative part numbers | **Gap, closed** | Odoo source: the till searches name, internal reference and barcode only | Built `merx_pos_parts`. Checked on the till screen (16 Dec, after a fix: the first version worked when called directly but not from the screen): `04465 02220` finds the products with that OEM number |
 | 10 | Prices including VAT give the same totals in POS and on the website | Pass | Sale orders at 1180, 999, 33 and 1250.50 keep the shelf price as total: 1000.00 + 180.00, 846.61 + 152.39, 27.97 + 5.03, 1059.75 + 190.75. Rounding: `round_globally` | Website rule: VAT = price − round(price ÷ 1.18, 2), per order. Record in the website spec before checkout is built |
 
 ## Scope requirements: inventory and purchasing
@@ -48,13 +48,14 @@ Each still has to pass before Release 1.
 
 | Requirement | Where it is tested | Note |
 | --- | --- | --- |
-| Barcode scanning with the shop's scanners | S1903 | Needs the hardware (readiness item due week 9) |
-| Cashier logins and rights | S1902 | Community module `pos_hr` is available |
-| Discounts with limits per role, manager approval | S1904 | `manual_discount` and `pos_discount` exist in Community; a per-role limit with approval is not standard and may need a small add-on: decide in S1904 |
-| Receipts layout, printing | S1901, S1903 | |
+| Barcode scanning, receipt printer and cash drawer with the shop's hardware | S1903 | Needs the hardware (readiness item due week 9); set-up in [till.md](till.md#s1903-scanners-receipt-printer-cash-drawer-labels) |
 | Refunds at the till | S1905 | |
 | Working offline | S1906 | |
-| POS reports and session closing by the manager | S1907 | P1 covers the close itself |
+| POS reports and daily closing | S1907 | P1 covers the close itself |
+
+Tested since (see [till.md](till.md)): employee PIN logins and rights (S1902), receipts and taxes
+(S1901), and discounts above a limit with manager approval and a log (S1904, add-on
+`merx_pos_controls`: Community has no threshold approval).
 
 ## Gaps and decisions
 

@@ -27,6 +27,8 @@ patch(ProductTemplate.prototype, {
 
 patch(PosStore.prototype, {
     getProductsBySearchWord(searchWord, products) {
+        // The product screen passes a one-pass iterator: read it once, then search the copy twice.
+        products = Array.isArray(products) ? products : [...products];
         const matches = super.getProductsBySearchWord(searchWord, products);
         const key = codeKey(searchWord);
         if (key.length < 3) {

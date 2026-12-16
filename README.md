@@ -8,6 +8,8 @@ Odoo only through its external API; nothing here is used by merx-api at run time
 | --- | --- | --- |
 | `addons/merx_product_parts` | Brand, manufacturer part number (MPN) and alternative part numbers on products; the website's SKU rule on the internal reference; back-office search by part number | S1704 |
 | `addons/merx_pos_parts` | The till finds products by MPN and alternative part numbers (fit-gap check 9) | S1704 |
+| `addons/merx_pos_controls` | Line discounts above a limit need a manager's PIN at the till; approvals are logged | S1904 |
+| `docs/till.md` | The till: payment methods, receipts, staff rights, hardware, discount approval | S1901-S1904 |
 | `addons/merx_product_import` | Loads the shared product spreadsheet into Odoo in one transaction; adds the Pair and Set units | S1705 |
 | `tools/product_sheet.py`, `templates/products-template.xlsx` | Checks the shared spreadsheet with the website's rules, loads it into Odoo, writes the template | S1705 |
 | `tools/compare.py`, `tools/export_website_products.sh` | Lists every SKU, price, VAT or archive status that differs between Odoo and the website | S1705 |
@@ -43,15 +45,16 @@ The add-ons' tests run in a throwaway database inside the Odoo image:
 ```bash
 cd ../merx-infra
 docker compose --profile odoo run --rm --no-deps odoo odoo -d merx_test --db-filter='^merx_test$' \
-  -i merx_product_parts,merx_pos_parts,merx_product_import \
-  --test-tags /merx_product_parts,/merx_pos_parts,/merx_product_import \
+  -i merx_product_parts,merx_pos_parts,merx_product_import,merx_pos_controls \
+  --test-tags /merx_product_parts,/merx_pos_parts,/merx_product_import,/merx_pos_controls \
   --stop-after-init --http-port=8071
 ```
 
 The tools' own tests need no Odoo: `python -m unittest discover -s tools/tests`.
 
-`merx_pos_parts`'s browser code was checked in the till by hand (see `docs/fit-gap.md`, check 9);
-a POS tour test needs a browser in the test image and is not automated yet.
+The till's browser code (`merx_pos_parts`, `merx_pos_controls`) was checked by hand on the till
+screen (see `docs/fit-gap.md` check 9 and `docs/till.md`); POS tour tests need a browser in the test
+image and are not automated yet.
 
 ## Rules for add-ons
 

@@ -15,7 +15,8 @@ cost_method = "fifo"         # Oldest stock is costed and sold first (scope Phas
 # Odoo sale orders (Release 2), and the fit-gap checks need it now.
 install = [
   "stock", "purchase", "point_of_sale", "sale_stock",
-  "merx_product_parts", "merx_pos_parts", "merx_product_import",
+  "pos_hr",
+  "merx_product_parts", "merx_pos_parts", "merx_product_import", "merx_pos_controls",
 ]
 
 [tax]
@@ -72,6 +73,33 @@ name = "Cooling"
 buy_route = true
 
 [pos]
-# The shop's till. Created with Cash and Card; receipts, discount limits and cashier rights are
-# configured in E19 (stories S1901-S1904).
+# The shop's till (stories S1901-S1904).
 name = "Shop Counter"
+# Payment methods offered at the till, by name. Card = the bank's standalone card terminal; the
+# cashier records the card payment after the terminal approves it. "Customer Account" (pay later) is
+# left out: trade accounts on credit are out of scope.
+payment_methods = ["Cash", "Card"]
+# Receipt text. TO CONFIRM: address, phone and VAT registration number from the client; the footer
+# follows the returns policy (scope decision 9).
+receipt_header = """Piston Plus
+Vehicle parts and accessories
+VAT Reg. No: TO CONFIRM"""
+receipt_footer = """Thank you for your purchase.
+Keep this receipt for returns and warranty claims."""
+tax_display = "total"            # prices on the till and receipt include VAT
+auto_print_receipt = false       # set to true once the receipt printer is installed (S1903)
+# Epson receipt printer on the shop network (ePOS, no IoT box needed). The cash drawer plugs into
+# the printer and opens with each cash sale. Empty until the hardware is installed (S1903).
+epson_printer_ip = ""
+
+[pos.rights]
+# Employees log in at the till with a PIN (S1902). Odoo's three roles:
+#   managers: any discount, refunds, price changes, cash moves, closing the session
+#   cashiers: sales and refunds, discounts up to discount_limit, open the session
+# Staff are created in Odoo (Employees app) with their PIN; list their names here. TO CONFIRM: the
+# client's staff list (scope readiness item "Staff for training"). While a list is empty, Odoo's own
+# setting is kept.
+managers = []
+cashiers = []
+price_changes_by_managers_only = true   # otherwise a cashier could lower the price instead of discounting
+discount_limit = 10                     # per cent; above it a manager approves at the till (S1904). TO CONFIRM (scope decision 8)
