@@ -52,6 +52,10 @@ docker compose --profile odoo run --rm --no-deps odoo odoo -d merx_test --db-fil
 
 The tools' own tests need no Odoo: `python -m unittest discover -s tools/tests`.
 
+GitHub Actions (`.github/workflows/ci.yml`) runs both on every pull request and on `main`: the tool
+tests, and every add-on installed and tested in the `odoo:19.0` image. The add-on job fails if Odoo
+logs any ERROR line.
+
 The till's browser code (`merx_pos_parts`, `merx_pos_controls`) was checked by hand on the till
 screen (see `docs/fit-gap.md` check 9 and `docs/till.md`); POS tour tests need a browser in the test
 image and are not automated yet.
