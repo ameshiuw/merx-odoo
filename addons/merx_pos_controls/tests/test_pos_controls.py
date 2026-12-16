@@ -1,4 +1,5 @@
 from odoo.tests import TransactionCase, tagged
+from odoo.tools import mute_logger
 
 
 @tagged("post_install", "-at_install", "merx")
@@ -9,7 +10,7 @@ class TestPosControls(TransactionCase):
         cls.config = cls.env["pos.config"].create({"name": "Test till", "merx_discount_limit": 10})
 
     def test_limit_is_a_percentage(self):
-        with self.assertRaises(Exception), self.cr.savepoint():
+        with mute_logger("odoo.sql_db"), self.assertRaises(Exception), self.cr.savepoint():
             self.config.merx_discount_limit = 120
 
     def test_till_loads_the_approver_field(self):

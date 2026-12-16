@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tools:
+    name: Tool tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install requirements
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet --disable-pip-version-check -r tools/requirements.txt
+
+      # Spreadsheet checks (same file rules as the website's import) and the comparison report.
+      - name: Test the tools
+        run: .venv/bin/python -m unittest discover -s tools/tests -v
+
+  addons:
+    name: Add-on tests (Odoo 19 Community)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      db:
+        image: postgres:18.6-alpine
+        env:
+          POSTGRES_USER: odoo
+          POSTGRES_PASSWORD: odoo
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U odoo -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      # Same image as merx-infra's Odoo container.
+      ODOO_IMAGE: odoo:19.0
+      ADDONS: merx_product_parts,merx_pos_parts,merx_product_import,merx_pos_controls
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Installs every add-on in a new database and runs their tests. The image's entrypoint
+      # takes the database settings from HOST, USER and PASSWORD.
+      - name: Install and test the add-ons
+        run: |
+          docker run --rm --network host \
+            -e HOST=127.0.0.1 -e USER=odoo -e PASSWORD=odoo \
+            -v "$PWD/addons:/mnt/extra-addons:ro" \
+            "$ODOO_IMAGE" odoo -d merx_ci \
+            -i "$ADDONS" --test-tags "/${ADDONS//,/,/}" \
+            --stop-after-init --log-level=test 2>&1 | tee odoo-test.log
+
+      # Odoo does not always exit with an error when a test fails, so read its log: the run must
+      # report tests with none failed, and log no ERROR or CRITICAL line (a failed install, a
+      # broken view, a failed test).
+      - name: Check the result
+        run: |
+          grep -E "tests\.result: 0 failed, 0 error\(s\) of [1-9][0-9]* tests" odoo-test.log
+          if grep -E " (ERROR|CRITICAL) " odoo-test.log; then
+            echo "::error::Odoo logged errors (see above)"
+            exit 1
+          fi
+
+      - name: Keep the Odoo log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: odoo-test-log
+          path: odoo-test.log
+          retention-days: 7
