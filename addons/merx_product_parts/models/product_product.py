@@ -11,6 +11,9 @@ _CODE_OPERATORS = ("=", "ilike", "=ilike", "like", "=like")
 class ProductProduct(models.Model):
     _inherit = "product.product"
 
+    # Supports the SKU check below, which compares SKUs ignoring hyphens.
+    _merx_sku_key_index = models.Index("((replace(default_code, '-', '')))")
+
     @api.model
     def _search_display_name(self, operator, value):
         # Used by every many2one product field and by the product template's name search.
@@ -68,16 +71,21 @@ class ProductProduct(models.Model):
         codes = [code for code in self.mapped("default_code") if code]
         if not codes:
             return
-        duplicates = self.with_context(active_test=False).search(
-            [("default_code", "in", codes), ("id", "not in", self.ids)], limit=1
+        # Like the website, "AB-12" and "AB12" are the same SKU at the counter.
+        keys = [code.replace("-", "") for code in codes]
+        if len(keys) != len(set(keys)):
+            raise ValidationError(_("The same internal reference is used twice."))
+        self.flush_model(["default_code"])
+        self.env.cr.execute(
+            "SELECT default_code FROM product_product"
+            " WHERE replace(default_code, '-', '') = ANY(%s) AND NOT (id = ANY(%s)) LIMIT 1",
+            [keys, self.ids],
         )
-        if duplicates:
+        duplicate = self.env.cr.fetchone()
+        if duplicate:
             raise ValidationError(
                 _(
-                    "Internal reference %(sku)s is already used by %(product)s.",
-                    sku=duplicates.default_code,
-                    product=duplicates.display_name,
+                    "Internal reference %(sku)s is already used, or differs from one in use only by hyphens.",
+                    sku=duplicate[0],
                 )
             )
-        if len(codes) != len(set(codes)):
-            raise ValidationError(_("The same internal reference is used twice."))

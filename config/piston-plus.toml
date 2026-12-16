@@ -15,7 +15,7 @@ cost_method = "fifo"         # Oldest stock is costed and sold first (scope Phas
 # Odoo sale orders (Release 2), and the fit-gap checks need it now.
 install = [
   "stock", "purchase", "point_of_sale", "sale_stock",
-  "merx_product_parts", "merx_pos_parts",
+  "merx_product_parts", "merx_pos_parts", "merx_product_import",
 ]
 
 [tax]

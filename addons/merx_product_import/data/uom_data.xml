@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Website units without an Odoo equivalent. Counted on their own, like Units. -->
+    <record id="uom_pair" model="uom.uom">
+        <field name="name">Pair</field>
+        <field name="relative_factor" eval="1.0"/>
+    </record>
+    <record id="uom_set" model="uom.uom">
+        <field name="name">Set</field>
+        <field name="relative_factor" eval="1.0"/>
+    </record>
+</odoo>

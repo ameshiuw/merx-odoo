@@ -8,6 +8,10 @@ Odoo only through its external API; nothing here is used by merx-api at run time
 | --- | --- | --- |
 | `addons/merx_product_parts` | Brand, manufacturer part number (MPN) and alternative part numbers on products; the website's SKU rule on the internal reference; back-office search by part number | S1704 |
 | `addons/merx_pos_parts` | The till finds products by MPN and alternative part numbers (fit-gap check 9) | S1704 |
+| `addons/merx_product_import` | Loads the shared product spreadsheet into Odoo in one transaction; adds the Pair and Set units | S1705 |
+| `tools/product_sheet.py`, `templates/products-template.xlsx` | Checks the shared spreadsheet with the website's rules, loads it into Odoo, writes the template | S1705 |
+| `tools/compare.py`, `tools/export_website_products.sh` | Lists every SKU, price, VAT or archive status that differs between Odoo and the website | S1705 |
+| `docs/product-spreadsheet.md` | How to fill in and load the shared spreadsheet | S1705 |
 | `config/piston-plus.toml` | Piston Plus: company, VAT, warehouse, bins, damaged-goods location, categories, purchasing and the till | S1702, S1703 |
 | `tools/configure.py` | Applies a configuration file through the JSON-2 API. Safe to run again | S1702, S1703 |
 | `tools/fitgap.py` | Checks the Odoo behaviours D11 and the scope rely on | S1701 |
@@ -16,7 +20,8 @@ Odoo only through its external API; nothing here is used by merx-api at run time
 
 ## Run locally
 
-Needs Docker, Python 3.11+ and [merx-infra](../merx-infra) cloned next to this repository. Its Odoo
+Needs Docker, Python 3.11+ (`pip install -r tools/requirements.txt`) and
+[merx-infra](../merx-infra) cloned next to this repository. Its Odoo
 container mounts `addons/` from here.
 
 ```bash
@@ -38,9 +43,12 @@ The add-ons' tests run in a throwaway database inside the Odoo image:
 ```bash
 cd ../merx-infra
 docker compose --profile odoo run --rm --no-deps odoo odoo -d merx_test --db-filter='^merx_test$' \
-  -i merx_product_parts,merx_pos_parts --test-tags /merx_product_parts,/merx_pos_parts \
+  -i merx_product_parts,merx_pos_parts,merx_product_import \
+  --test-tags /merx_product_parts,/merx_pos_parts,/merx_product_import \
   --stop-after-init --http-port=8071
 ```
+
+The tools' own tests need no Odoo: `python -m unittest discover -s tools/tests`.
 
 `merx_pos_parts`'s browser code was checked in the till by hand (see `docs/fit-gap.md`, check 9);
 a POS tour test needs a browser in the test image and is not automated yet.

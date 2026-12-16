@@ -52,6 +52,10 @@ class TestProductParts(TransactionCase):
         with self.assertRaises(ValidationError):
             self.env["product.template"].create({"name": "Copy", "default_code": "sp-k20tt"})
 
+    def test_sku_differing_only_by_hyphens_is_refused(self):
+        with self.assertRaises(ValidationError):
+            self.env["product.template"].create({"name": "Copy", "default_code": "SPK20TT"})
+
     def test_product_without_sku_is_allowed(self):
         product = self.env["product.template"].create({"name": "Gift wrap"})
         self.assertFalse(product.default_code)
