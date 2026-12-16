@@ -1,0 +1,6 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_merx_product_brand_user,merx.product.brand user,model_merx_product_brand,base.group_user,1,0,0,0
+access_merx_product_brand_manager,merx.product.brand manager,model_merx_product_brand,stock.group_stock_user,1,1,1,0
+access_merx_product_brand_admin,merx.product.brand admin,model_merx_product_brand,stock.group_stock_manager,1,1,1,1
+access_merx_product_part_number_user,merx.product.part.number user,model_merx_product_part_number,base.group_user,1,0,0,0
+access_merx_product_part_number_manager,merx.product.part.number manager,model_merx_product_part_number,stock.group_stock_user,1,1,1,1

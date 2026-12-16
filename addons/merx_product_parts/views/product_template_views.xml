@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="product_template_form_view_merx_parts" model="ir.ui.view">
+        <field name="name">product.template.form.merx.parts</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='categ_id']" position="after">
+                <field name="merx_brand_id" options="{'no_quick_create': True}"/>
+                <field name="merx_mpn"/>
+            </xpath>
+            <xpath expr="//notebook" position="inside">
+                <page string="Part Numbers" name="merx_part_numbers">
+                    <field name="merx_part_number_ids">
+                        <list editable="bottom">
+                            <field name="sequence" widget="handle"/>
+                            <field name="kind"/>
+                            <field name="value"/>
+                            <field name="brand_name"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="product_template_search_view_merx_parts" model="ir.ui.view">
+        <field name="name">product.template.search.merx.parts</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_search_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='categ_id']" position="after">
+                <field name="merx_brand_id"/>
+                <field name="merx_part_code" string="Part Number"/>
+            </xpath>
+            <xpath expr="//filter[@name='filter_to_sell']" position="before">
+                <filter name="merx_group_brand" string="Brand" context="{'group_by': 'merx_brand_id'}"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="product_template_list_view_merx_parts" model="ir.ui.view">
+        <field name="name">product.template.list.merx.parts</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_tree_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='name']" position="after">
+                <field name="merx_brand_id" optional="show"/>
+                <field name="merx_mpn" optional="hide"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

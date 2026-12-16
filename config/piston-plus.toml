@@ -1,0 +1,77 @@
+# Odoo set-up for Piston Plus (stories S1702 and S1703). Applied by tools/configure.py, which can be
+# run again at any time: it only changes what differs from this file.
+#
+# Values marked TO CONFIRM are working assumptions until the client confirms them.
+
+[company]
+name = "Piston Plus"
+country = "LK"
+currency = "LKR"
+chart_template = "lk"        # Odoo's Sri Lanka localization (l10n_lk): chart of accounts and VAT
+cost_method = "fifo"         # Oldest stock is costed and sold first (scope Phase 5, aged stock)
+
+[modules]
+# Odoo apps, plus the custom add-ons from this repository. sale_stock: paid online orders become
+# Odoo sale orders (Release 2), and the fit-gap checks need it now.
+install = [
+  "stock", "purchase", "point_of_sale", "sale_stock",
+  "merx_product_parts", "merx_pos_parts",
+]
+
+[tax]
+# Prices include VAT (D11). The localization creates the tax; this marks it "included in price"
+# and makes it the default on new products.
+sale_tax = "l10n_lk_tax_sale_18"  # 18% VAT, taxable supplies (chosen 16 Dec 2026; TO CONFIRM VAT registration)
+price_included = true
+
+[settings]
+# Inventory
+group_stock_production_lot = true     # Lots: needed to age stock by receipt date (Phase 5)
+group_stock_multi_locations = true    # Bins inside the shop
+group_stock_adv_location = false      # One-step receipts and deliveries: one store, one warehouse
+group_uom = true                      # Litres, metres and kilograms (oil, cable, grease)
+# Purchase
+group_send_reminder = true            # Remind suppliers before the expected receipt date
+
+[warehouse]
+name = "Piston Plus Shop"
+code = "PP"
+
+# Bins inside WH/Stock. Stock in these counts as sellable. TO CONFIRM: replace with the shop's real
+# shelf layout once the store contact walks it (scope readiness item "Opening stock count").
+bins = [
+  "Counter",
+  "Shelf A",
+  "Shelf B",
+  "Shelf C",
+  "Back Store",
+]
+
+# Internal location outside WH/Stock: damaged goods waiting for a supplier return or a decision.
+# Stock there is not sellable in POS or online. Write-offs are scrap orders (Inventory > Scrap).
+damaged_location = "Damaged"
+
+# Internal product categories for stock and sales reports (D11: categ_id). The website keeps its own
+# browsing tree. Names follow the approved shop design. TO CONFIRM with the client.
+[[categories]]
+name = "Engine"
+[[categories]]
+name = "Brakes"
+[[categories]]
+name = "Suspension"
+[[categories]]
+name = "Electrical"
+[[categories]]
+name = "Filters"
+[[categories]]
+name = "Cooling"
+
+[replenishment]
+# Every category uses the Buy route, so a reordering rule on a product creates a purchase request.
+# Reorder levels themselves are set per product (import or Inventory > Replenishment).
+buy_route = true
+
+[pos]
+# The shop's till. Created with Cash and Card; receipts, discount limits and cashier rights are
+# configured in E19 (stories S1901-S1904).
+name = "Shop Counter"
